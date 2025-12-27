@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>FloatingHotkeyWidget</AssemblyName>
+    <RootNamespace>FloatingHotkeyWidget</RootNamespace>
+    <Version>1.0.0</Version>
+    <Authors>Floating Hotkey Widget</Authors>
+    <Description>A floating always-on-top widget that displays hotkeys for the current active window</Description>
+    <ApplicationIcon Condition="Exists('Resources\icon.ico')">Resources\icon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Hardcodet.NotifyIcon.Wpf" Version="1.1.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+
+  <ItemGroup Condition="Exists('Resources\icon.ico')">
+    <Resource Include="Resources\icon.ico" />
+  </ItemGroup>
+
+</Project>
