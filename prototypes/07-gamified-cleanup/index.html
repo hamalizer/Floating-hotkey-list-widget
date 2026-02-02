@@ -1,0 +1,1649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Czkawka Quest - Gamified Disk Cleanup RPG</title>
+<style>
+@font-face {
+  font-family: 'PixelFont';
+  src: url('data:font/woff2;base64,') format('woff2');
+}
+
+:root {
+  --bg-dark: #0a0a1a;
+  --bg-panel: #141428;
+  --bg-panel-alt: #1a1a35;
+  --border-pixel: #3a3a6a;
+  --border-highlight: #6a6aff;
+  --text-primary: #e0e0ff;
+  --text-secondary: #8888bb;
+  --text-dim: #555580;
+  --xp-gold: #ffd700;
+  --xp-bar: #44aa44;
+  --hp-red: #ff4444;
+  --hp-green: #44ff44;
+  --mana-blue: #4488ff;
+  --accent-purple: #aa44ff;
+  --accent-cyan: #44ffff;
+  --accent-pink: #ff44aa;
+  --combo-orange: #ff8844;
+  --rare-gold: #ffaa00;
+  --epic-purple: #bb44ff;
+  --legendary-cyan: #00ffcc;
+  --pixel-shadow: 2px 2px 0px rgba(0,0,0,0.5);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg-dark);
+  color: var(--text-primary);
+  font-family: 'Courier New', 'Consolas', monospace;
+  font-size: 13px;
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+
+/* Pixel border mixin via class */
+.pixel-panel {
+  background: var(--bg-panel);
+  border: 2px solid var(--border-pixel);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05), 4px 4px 0px rgba(0,0,0,0.4);
+  position: relative;
+}
+.pixel-panel::before {
+  content: '';
+  position: absolute;
+  top: -2px; left: -2px; right: -2px; bottom: -2px;
+  border: 1px solid rgba(255,255,255,0.08);
+  pointer-events: none;
+}
+.pixel-panel-title {
+  background: var(--border-pixel);
+  color: var(--xp-gold);
+  padding: 4px 10px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  text-shadow: var(--pixel-shadow);
+  border-bottom: 2px solid var(--border-pixel);
+}
+
+/* Layout */
+#app {
+  display: grid;
+  grid-template-columns: 260px 1fr 280px;
+  grid-template-rows: auto 1fr auto;
+  gap: 6px;
+  padding: 6px;
+  max-width: 1400px;
+  margin: 0 auto;
+  min-height: 100vh;
+}
+
+#hero-card { grid-column: 1 / -1; }
+#quest-log { grid-column: 1; grid-row: 2; }
+#scanner { grid-column: 2; grid-row: 2; overflow: hidden; }
+#achievements { grid-column: 3; grid-row: 2; }
+#activity-feed { grid-column: 1 / -1; }
+
+/* Hero Card */
+#hero-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+}
+#character-display {
+  width: 80px;
+  height: 80px;
+  image-rendering: pixelated;
+  border: 2px solid var(--border-highlight);
+  background: #0d0d22;
+  flex-shrink: 0;
+}
+#hero-info { flex: 1; }
+#hero-name {
+  font-size: 18px;
+  color: var(--xp-gold);
+  text-shadow: var(--pixel-shadow);
+  margin-bottom: 2px;
+}
+#hero-title {
+  font-size: 11px;
+  color: var(--accent-purple);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 6px;
+}
+.stat-bar {
+  height: 16px;
+  background: #111;
+  border: 1px solid var(--border-pixel);
+  margin-bottom: 4px;
+  position: relative;
+  overflow: hidden;
+}
+.stat-bar-fill {
+  height: 100%;
+  transition: width 0.5s ease;
+  position: relative;
+}
+.stat-bar-fill::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 50%;
+  background: rgba(255,255,255,0.15);
+}
+.stat-bar-label {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  text-shadow: 1px 1px 0 #000;
+  z-index: 1;
+  letter-spacing: 1px;
+}
+.xp-fill { background: linear-gradient(to right, #228822, var(--xp-bar)); }
+.hp-fill { background: linear-gradient(to right, #882222, var(--hp-green)); }
+
+#hero-stats {
+  display: flex;
+  gap: 20px;
+  margin-top: 6px;
+  font-size: 11px;
+}
+.hero-stat { color: var(--text-secondary); }
+.hero-stat span { color: var(--text-primary); font-weight: bold; }
+
+#combo-display {
+  text-align: center;
+  min-width: 90px;
+}
+#combo-multiplier {
+  font-size: 32px;
+  font-weight: bold;
+  color: var(--combo-orange);
+  text-shadow: 0 0 10px rgba(255,136,68,0.5);
+  transition: transform 0.2s;
+}
+#combo-multiplier.pulse { transform: scale(1.3); }
+#combo-label {
+  font-size: 9px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+#combo-timer {
+  height: 3px;
+  background: #222;
+  margin-top: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+#combo-timer-fill {
+  height: 100%;
+  background: var(--combo-orange);
+  width: 0%;
+  transition: width 0.1s linear;
+}
+
+#leaderboard-mini {
+  min-width: 180px;
+  font-size: 10px;
+}
+#leaderboard-mini table { width: 100%; border-collapse: collapse; }
+#leaderboard-mini td { padding: 1px 4px; }
+#leaderboard-mini .player-row { color: var(--xp-gold); }
+.rank-col { color: var(--text-dim); width: 20px; }
+.score-col { text-align: right; color: var(--accent-cyan); }
+
+/* Quest Log */
+#quest-log { overflow-y: auto; max-height: calc(100vh - 200px); }
+.quest-item {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.quest-item:hover { background: rgba(255,255,255,0.03); }
+.quest-type {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 2px;
+}
+.quest-type.daily { color: var(--xp-gold); }
+.quest-type.boss { color: var(--hp-red); }
+.quest-type.weekly { color: var(--accent-purple); }
+.quest-name {
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.quest-progress {
+  height: 8px;
+  background: #111;
+  border: 1px solid #333;
+  overflow: hidden;
+}
+.quest-progress-fill {
+  height: 100%;
+  background: var(--xp-bar);
+  transition: width 0.5s;
+}
+.quest-reward {
+  font-size: 9px;
+  color: var(--text-dim);
+  margin-top: 3px;
+}
+.quest-complete {
+  opacity: 0.5;
+}
+.quest-complete .quest-progress-fill {
+  background: var(--xp-gold);
+}
+
+/* Scanner */
+#scanner {
+  display: flex;
+  flex-direction: column;
+}
+#scan-controls {
+  padding: 10px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  border-bottom: 2px solid var(--border-pixel);
+}
+.scan-btn {
+  background: var(--bg-panel-alt);
+  border: 2px solid var(--border-pixel);
+  color: var(--text-primary);
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  transition: all 0.15s;
+  box-shadow: 2px 2px 0px rgba(0,0,0,0.3);
+}
+.scan-btn:hover {
+  background: var(--border-pixel);
+  border-color: var(--border-highlight);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0px rgba(0,0,0,0.4);
+}
+.scan-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0px rgba(0,0,0,0.2);
+}
+.scan-btn.active {
+  background: var(--border-highlight);
+  color: #fff;
+}
+
+#scan-progress-area {
+  padding: 10px;
+  display: none;
+}
+#scan-progress-bar {
+  height: 12px;
+  background: #111;
+  border: 1px solid var(--border-pixel);
+  overflow: hidden;
+}
+#scan-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--mana-blue), var(--accent-cyan));
+  width: 0%;
+  transition: width 0.3s;
+}
+#scan-status {
+  font-size: 10px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+#monster-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px;
+  max-height: calc(100vh - 320px);
+}
+.monster-card {
+  background: var(--bg-panel-alt);
+  border: 1px solid var(--border-pixel);
+  margin-bottom: 4px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: all 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+.monster-card:hover {
+  border-color: var(--border-highlight);
+  background: rgba(106,106,255,0.08);
+}
+.monster-card.defeated {
+  opacity: 0;
+  transform: translateX(100%);
+  height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  transition: all 0.4s ease-in;
+}
+.monster-icon {
+  font-size: 24px;
+  width: 32px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.monster-info { flex: 1; min-width: 0; }
+.monster-name {
+  font-size: 11px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.monster-path {
+  font-size: 9px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.monster-size {
+  font-size: 10px;
+  color: var(--accent-cyan);
+}
+.monster-xp {
+  font-size: 9px;
+  color: var(--xp-gold);
+}
+.attack-btn {
+  background: #441111;
+  border: 2px solid var(--hp-red);
+  color: var(--hp-red);
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.attack-btn:hover {
+  background: var(--hp-red);
+  color: #fff;
+  box-shadow: 0 0 8px rgba(255,68,68,0.4);
+}
+.attack-all-btn {
+  background: #331133;
+  border-color: var(--accent-pink);
+  color: var(--accent-pink);
+}
+.attack-all-btn:hover {
+  background: var(--accent-pink);
+  color: #fff;
+  box-shadow: 0 0 8px rgba(255,68,170,0.4);
+}
+
+/* Achievements */
+#achievements { overflow-y: auto; max-height: calc(100vh - 200px); }
+#achievement-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 6px;
+}
+.achievement-badge {
+  aspect-ratio: 1;
+  background: var(--bg-panel-alt);
+  border: 1px solid #222;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+}
+.achievement-badge.locked {
+  filter: grayscale(1) brightness(0.3);
+}
+.achievement-badge.unlocked {
+  border-color: var(--xp-gold);
+  box-shadow: 0 0 6px rgba(255,215,0,0.2);
+}
+.achievement-badge.unlocked.rare {
+  border-color: var(--rare-gold);
+  box-shadow: 0 0 8px rgba(255,170,0,0.3);
+}
+.achievement-badge.unlocked.epic {
+  border-color: var(--epic-purple);
+  box-shadow: 0 0 8px rgba(187,68,255,0.3);
+}
+.achievement-badge.unlocked.legendary {
+  border-color: var(--legendary-cyan);
+  box-shadow: 0 0 10px rgba(0,255,204,0.3);
+  animation: legendaryPulse 2s ease-in-out infinite;
+}
+@keyframes legendaryPulse {
+  0%, 100% { box-shadow: 0 0 6px rgba(0,255,204,0.3); }
+  50% { box-shadow: 0 0 14px rgba(0,255,204,0.6); }
+}
+.achievement-badge:hover {
+  transform: scale(1.1);
+  z-index: 2;
+}
+.ach-name {
+  font-size: 7px;
+  text-align: center;
+  margin-top: 2px;
+  line-height: 1.1;
+  color: var(--text-dim);
+}
+.achievement-badge.unlocked .ach-name { color: var(--text-secondary); }
+
+.achievement-tooltip {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #222;
+  border: 1px solid var(--border-highlight);
+  padding: 6px 8px;
+  font-size: 9px;
+  white-space: nowrap;
+  z-index: 100;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+}
+.achievement-badge:hover .achievement-tooltip { display: block; }
+.achievement-tooltip .tt-name { color: var(--xp-gold); font-size: 10px; }
+.achievement-tooltip .tt-desc { color: var(--text-secondary); margin-top: 2px; }
+
+/* Activity Feed */
+#activity-feed {
+  max-height: 140px;
+  overflow-y: auto;
+}
+#activity-log {
+  padding: 6px 10px;
+}
+.log-entry {
+  padding: 2px 0;
+  font-size: 11px;
+  border-bottom: 1px solid rgba(255,255,255,0.02);
+  animation: logSlideIn 0.3s ease;
+}
+@keyframes logSlideIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.log-time { color: var(--text-dim); }
+.log-xp { color: var(--xp-gold); font-weight: bold; }
+.log-action { color: var(--text-secondary); }
+.log-combo { color: var(--combo-orange); font-weight: bold; }
+.log-achievement { color: var(--epic-purple); font-weight: bold; }
+.log-level { color: var(--legendary-cyan); font-weight: bold; }
+
+/* Floating XP numbers */
+.floating-xp {
+  position: fixed;
+  font-size: 18px;
+  font-weight: bold;
+  color: var(--xp-gold);
+  text-shadow: 0 0 6px rgba(255,215,0,0.6), var(--pixel-shadow);
+  pointer-events: none;
+  z-index: 9999;
+  animation: floatUp 1.2s ease-out forwards;
+}
+@keyframes floatUp {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  50% { opacity: 1; transform: translateY(-30px) scale(1.2); }
+  100% { opacity: 0; transform: translateY(-60px) scale(0.8); }
+}
+
+/* Achievement unlock overlay */
+#achievement-popup {
+  display: none;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--bg-dark);
+  border: 3px solid var(--xp-gold);
+  padding: 30px 40px;
+  z-index: 10000;
+  text-align: center;
+  box-shadow: 0 0 40px rgba(255,215,0,0.3), 0 0 100px rgba(0,0,0,0.8);
+  animation: achievementPop 0.5s ease;
+}
+@keyframes achievementPop {
+  0% { transform: translate(-50%, -50%) scale(0); }
+  60% { transform: translate(-50%, -50%) scale(1.1); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+#achievement-popup .ach-icon { font-size: 48px; margin-bottom: 10px; }
+#achievement-popup .ach-title {
+  font-size: 11px;
+  color: var(--xp-gold);
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  margin-bottom: 6px;
+}
+#achievement-popup .ach-unlock-name {
+  font-size: 20px;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+#achievement-popup .ach-unlock-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+#achievement-popup .ach-xp-reward {
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--xp-gold);
+}
+
+/* Particle canvas */
+#particles {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 9998;
+}
+
+/* Boss health bar */
+.boss-bar-container {
+  padding: 6px 10px;
+  background: #110000;
+  border-bottom: 2px solid #441111;
+  display: none;
+}
+.boss-name {
+  font-size: 12px;
+  color: var(--hp-red);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  text-align: center;
+  margin-bottom: 4px;
+  text-shadow: 0 0 8px rgba(255,0,0,0.4);
+}
+.boss-hp-bar {
+  height: 18px;
+  background: #220000;
+  border: 1px solid #441111;
+  position: relative;
+  overflow: hidden;
+}
+.boss-hp-fill {
+  height: 100%;
+  background: linear-gradient(to right, #880000, #ff2222);
+  transition: width 0.5s;
+}
+.boss-hp-label {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  text-shadow: 1px 1px 0 #000;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-dark); }
+::-webkit-scrollbar-thumb { background: var(--border-pixel); }
+::-webkit-scrollbar-thumb:hover { background: var(--border-highlight); }
+
+/* Level up overlay */
+#level-up-overlay {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: 9999;
+  justify-content: center;
+  align-items: center;
+}
+#level-up-content {
+  text-align: center;
+  animation: achievementPop 0.6s ease;
+}
+#level-up-content .lvl-text {
+  font-size: 14px;
+  color: var(--xp-gold);
+  text-transform: uppercase;
+  letter-spacing: 4px;
+}
+#level-up-content .lvl-number {
+  font-size: 64px;
+  color: var(--legendary-cyan);
+  text-shadow: 0 0 30px rgba(0,255,204,0.6);
+  margin: 10px 0;
+}
+#level-up-content .lvl-title {
+  font-size: 18px;
+  color: var(--accent-purple);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+</style>
+</head>
+<body>
+<canvas id="particles"></canvas>
+
+<div id="app">
+  <!-- Hero Card -->
+  <div id="hero-card" class="pixel-panel">
+    <canvas id="character-display" width="80" height="80"></canvas>
+    <div id="hero-info">
+      <div id="hero-name">Hero</div>
+      <div id="hero-title">Novice Janitor</div>
+      <div class="stat-bar">
+        <div class="stat-bar-fill xp-fill" id="xp-bar" style="width:0%"></div>
+        <div class="stat-bar-label"><span id="xp-text">0 / 100 XP</span></div>
+      </div>
+      <div class="stat-bar">
+        <div class="stat-bar-fill hp-fill" id="hp-bar" style="width:45%"></div>
+        <div class="stat-bar-label"><span id="hp-text">Disk Health: 45%</span></div>
+      </div>
+      <div id="hero-stats">
+        <div class="hero-stat">LVL <span id="level-display">1</span></div>
+        <div class="hero-stat">Files Slain <span id="files-slain">0</span></div>
+        <div class="hero-stat">Space Freed <span id="space-freed">0 B</span></div>
+        <div class="hero-stat">Session <span id="session-time">00:00</span></div>
+      </div>
+    </div>
+    <div id="combo-display">
+      <div id="combo-multiplier">1x</div>
+      <div id="combo-label">Combo</div>
+      <div id="combo-timer"><div id="combo-timer-fill"></div></div>
+    </div>
+    <div id="leaderboard-mini" class="pixel-panel">
+      <div class="pixel-panel-title">Leaderboard</div>
+      <table id="leaderboard-table"></table>
+    </div>
+  </div>
+
+  <!-- Quest Log -->
+  <div id="quest-log" class="pixel-panel">
+    <div class="pixel-panel-title">Quest Log</div>
+    <div id="quest-list"></div>
+  </div>
+
+  <!-- Scanner -->
+  <div id="scanner" class="pixel-panel">
+    <div class="pixel-panel-title">Combat Scanner</div>
+    <div id="scan-controls">
+      <button class="scan-btn" onclick="startScan('duplicates')">Duplicates</button>
+      <button class="scan-btn" onclick="startScan('empty')">Empty Dirs</button>
+      <button class="scan-btn" onclick="startScan('temp')">Temp Files</button>
+      <button class="scan-btn" onclick="startScan('big')">Big Files</button>
+      <button class="scan-btn" onclick="startScan('badext')">Bad Extensions</button>
+      <button class="scan-btn" onclick="startScan('old')">Old Files</button>
+      <button class="scan-btn attack-all-btn" onclick="attackAll()">Slay All</button>
+    </div>
+    <div class="boss-bar-container" id="boss-bar">
+      <div class="boss-name" id="boss-name">BOSS</div>
+      <div class="boss-hp-bar">
+        <div class="boss-hp-fill" id="boss-hp-fill" style="width:100%"></div>
+        <div class="boss-hp-label" id="boss-hp-label">100 / 100</div>
+      </div>
+    </div>
+    <div id="scan-progress-area">
+      <div id="scan-progress-bar">
+        <div id="scan-progress-fill"></div>
+      </div>
+      <div id="scan-status">Scanning...</div>
+    </div>
+    <div id="monster-list"></div>
+  </div>
+
+  <!-- Achievements -->
+  <div id="achievements" class="pixel-panel">
+    <div class="pixel-panel-title">Achievement Wall <span id="ach-count">0/25</span></div>
+    <div id="achievement-grid"></div>
+  </div>
+
+  <!-- Activity Feed -->
+  <div id="activity-feed" class="pixel-panel">
+    <div class="pixel-panel-title">Battle Log</div>
+    <div id="activity-log"></div>
+  </div>
+</div>
+
+<div id="achievement-popup">
+  <div class="ach-icon" id="popup-ach-icon"></div>
+  <div class="ach-title">Achievement Unlocked!</div>
+  <div class="ach-unlock-name" id="popup-ach-name"></div>
+  <div class="ach-unlock-desc" id="popup-ach-desc"></div>
+  <div class="ach-xp-reward" id="popup-ach-xp"></div>
+</div>
+
+<div id="level-up-overlay">
+  <div id="level-up-content">
+    <div class="lvl-text">Level Up!</div>
+    <div class="lvl-number" id="lvl-up-number"></div>
+    <div class="lvl-title" id="lvl-up-title"></div>
+  </div>
+</div>
+
+<script>
+// ========== AUDIO ENGINE ==========
+const AudioEngine = (() => {
+  let ctx;
+  function getCtx() {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    return ctx;
+  }
+  function play(freq, dur, type='square', vol=0.08) {
+    try {
+      const c = getCtx();
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, c.currentTime);
+      gain.gain.setValueAtTime(vol, c.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start();
+      osc.stop(c.currentTime + dur);
+    } catch(e) {}
+  }
+  return {
+    hit() { play(220, 0.08); play(330, 0.06, 'square', 0.06); },
+    xp() { play(523, 0.1, 'sine', 0.06); play(659, 0.1, 'sine', 0.05); },
+    levelUp() {
+      [523,659,784,1047].forEach((f,i) => setTimeout(() => play(f, 0.2, 'sine', 0.07), i*100));
+    },
+    achievement() {
+      [784,988,1175,1319,1568].forEach((f,i) => setTimeout(() => play(f, 0.15, 'triangle', 0.06), i*80));
+    },
+    scan() { play(110, 0.05, 'sawtooth', 0.03); },
+    combo() { play(440, 0.05); play(660, 0.05, 'triangle', 0.04); },
+    boss() { play(80, 0.3, 'sawtooth', 0.06); play(60, 0.4, 'sawtooth', 0.04); },
+  };
+})();
+
+// ========== PARTICLE SYSTEM ==========
+const ParticleSystem = (() => {
+  const canvas = document.getElementById('particles');
+  const pctx = canvas.getContext('2d');
+  let particles = [];
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  function spawn(x, y, count, colors, speed=3, life=60) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const spd = Math.random() * speed + 1;
+      particles.push({
+        x, y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd - 1,
+        life: Math.random() * life + 20,
+        maxLife: life + 20,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        size: Math.random() * 3 + 2,
+      });
+    }
+  }
+
+  function update() {
+    pctx.clearRect(0, 0, canvas.width, canvas.height);
+    particles = particles.filter(p => p.life > 0);
+    for (const p of particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.05;
+      p.life--;
+      const alpha = p.life / p.maxLife;
+      pctx.globalAlpha = alpha;
+      pctx.fillStyle = p.color;
+      const s = p.size * alpha;
+      pctx.fillRect(Math.round(p.x), Math.round(p.y), Math.ceil(s), Math.ceil(s));
+    }
+    pctx.globalAlpha = 1;
+    requestAnimationFrame(update);
+  }
+  update();
+
+  return { spawn };
+})();
+
+// ========== CHARACTER SPRITE ==========
+const CharacterSprite = (() => {
+  const canvas = document.getElementById('character-display');
+  const sctx = canvas.getContext('2d');
+  let frame = 0;
+  let animState = 'idle'; // idle, celebrate, scan
+  let animTimer = 0;
+
+  // 16x16 pixel character data
+  const palette = {
+    0: null,           // transparent
+    1: '#2a2a4a',      // outline
+    2: '#4488ff',      // armor blue
+    3: '#6699ff',      // armor highlight
+    4: '#ffcc88',      // skin
+    5: '#ffddaa',      // skin highlight
+    6: '#ffd700',      // gold details
+    7: '#ff4444',      // red cape
+    8: '#cc2222',      // dark red
+    9: '#ffffff',      // eyes white
+    A: '#222244',      // eye pupil
+    B: '#44ff44',      // broom green
+    C: '#886633',      // broom handle
+  };
+
+  // Idle frame 1
+  const spriteFrames = [
+    [ // idle 1
+      '0000011111100000',
+      '0000166666100000',
+      '0001664466610000',
+      '0001649A4A610000',
+      '0001644444610000',
+      '0000164461000000',
+      '0000011111000000',
+      '0001122322110000',
+      '0012233633221000',
+      '0012223332221000',
+      '0001223332210000',
+      '0000122C2210000C',
+      '00001122110000CC',
+      '000011C11000CCCC',
+      '0000110011000BBB',
+      '0000110011000B0B',
+    ],
+    [ // idle 2 (breathing)
+      '0000011111100000',
+      '0000166666100000',
+      '0001664466610000',
+      '0001649A4A6100000',
+      '0001644444610000',
+      '0000164461000000',
+      '0000011111000000',
+      '0001122322110000',
+      '0012233633221000',
+      '0012223332221000',
+      '0012223332210000',
+      '0001222C2210000C',
+      '00001122110000CC',
+      '000011C11000CCCC',
+      '0000110011000BBB',
+      '0000110011000B0B',
+    ],
+    [ // celebrate
+      '0000011111100000',
+      '0000166666100000',
+      '0001664466610000',
+      '0001649A4A610000',
+      '0001644664610000',
+      '0000164461000000',
+      '6600011111000066',
+      '0601122322110060',
+      '0012233633221000',
+      '0012223332221000',
+      '0001223332210000',
+      '0000122C2210000C',
+      '0000011211000CCC',
+      '0000001C10000C00',
+      '0000011011000BBB',
+      '0000110001100B0B',
+    ],
+    [ // scanning
+      '0000011111100000',
+      '0000166666100000',
+      '0001664466610000',
+      '0001649A4A610000',
+      '00016444446100CC',
+      '000016446100CCCC',
+      '000001111100CBBB',
+      '0001122322110B0B',
+      '0012233633221000',
+      '0012223332221000',
+      '0001223332210000',
+      '0000122222100000',
+      '0000112221100000',
+      '0000011111000000',
+      '0000011011000000',
+      '0000011001100000',
+    ],
+  ];
+
+  function drawSprite(frameIdx) {
+    sctx.clearRect(0, 0, 80, 80);
+    const data = spriteFrames[frameIdx] || spriteFrames[0];
+    const scale = 5;
+    for (let y = 0; y < 16; y++) {
+      const row = data[y] || '';
+      for (let x = 0; x < 16; x++) {
+        const ch = row[x] || '0';
+        const color = palette[ch];
+        if (color) {
+          sctx.fillStyle = color;
+          sctx.fillRect(x * scale, y * scale, scale, scale);
+        }
+      }
+    }
+  }
+
+  function animate() {
+    frame++;
+    animTimer--;
+    let fi = 0;
+    if (animState === 'idle') {
+      fi = (Math.floor(frame / 30) % 2 === 0) ? 0 : 1;
+    } else if (animState === 'celebrate') {
+      fi = 2;
+      if (animTimer <= 0) animState = 'idle';
+    } else if (animState === 'scan') {
+      fi = 3;
+      if (animTimer <= 0) animState = 'idle';
+    }
+    drawSprite(fi);
+    requestAnimationFrame(animate);
+  }
+  animate();
+
+  return {
+    celebrate() { animState = 'celebrate'; animTimer = 60; },
+    scan() { animState = 'scan'; animTimer = 120; },
+  };
+})();
+
+// ========== GAME STATE ==========
+const GameState = {
+  playerName: 'DiskSlayer',
+  level: 1,
+  xp: 0,
+  xpToNext: 100,
+  totalXp: 0,
+  diskHealth: 45,
+  filesSlain: 0,
+  totalSpaceFreed: 0,
+  sessionSpaceFreed: 0,
+  combo: 0,
+  comboMultiplier: 1,
+  comboTimeout: null,
+  comboTimerInterval: null,
+  comboTimeLeft: 0,
+  scanTypesUsed: new Set(),
+  sessionStartTime: Date.now(),
+  sessionFileTimes: [],
+  achievements: {},
+  questProgress: {},
+  activeBoss: null,
+  bossHP: 0,
+  bossMaxHP: 0,
+};
+
+const TITLES = [
+  { level: 1, title: 'Novice Janitor' },
+  { level: 5, title: 'Apprentice Cleaner' },
+  { level: 10, title: 'Disk Knight' },
+  { level: 18, title: 'Storage Paladin' },
+  { level: 28, title: 'Byte Wizard' },
+  { level: 40, title: 'Terabyte Titan' },
+  { level: 60, title: 'Digital Deity' },
+  { level: 80, title: 'Cosmic Defragmenter' },
+  { level: 99, title: 'Omniscient Optimizer' },
+];
+
+function getTitle(level) {
+  let t = TITLES[0].title;
+  for (const entry of TITLES) {
+    if (level >= entry.level) t = entry.title;
+  }
+  return t;
+}
+
+// ========== ACHIEVEMENTS ==========
+const ACHIEVEMENTS = [
+  { id: 'first_blood', name: 'First Blood', desc: 'Delete your first file', icon: '🗡️', rarity: 'common', xp: 50 },
+  { id: 'deja_vu', name: 'Deja Vu', desc: 'Find your first duplicate', icon: '👯', rarity: 'common', xp: 50 },
+  { id: 'empty_nester', name: 'Empty Nester', desc: 'Remove 10 empty folders', icon: '🪹', rarity: 'common', xp: 100 },
+  { id: 'size_matters', name: 'Size Matters', desc: 'Reclaim 1 GB of space', icon: '📏', rarity: 'rare', xp: 200 },
+  { id: 'archaeologist', name: 'Archaeologist', desc: 'Find a file older than 5 years', icon: '🏺', rarity: 'rare', xp: 150 },
+  { id: 'speed_runner', name: 'Speed Runner', desc: 'Clean 50 files in under a minute', icon: '⚡', rarity: 'epic', xp: 300 },
+  { id: 'completionist', name: 'Completionist', desc: 'Run all scan types', icon: '📋', rarity: 'rare', xp: 200 },
+  { id: 'the_purge', name: 'The Purge', desc: 'Delete 100 files in one session', icon: '🔥', rarity: 'epic', xp: 500 },
+  { id: 'gigabyte_club', name: 'Gigabyte Club', desc: 'Free 1 GB total', icon: '💎', rarity: 'rare', xp: 300 },
+  { id: 'terabyte_club', name: 'Terabyte Club', desc: 'Free 1 TB total', icon: '👑', rarity: 'legendary', xp: 5000 },
+  { id: 'combo_master', name: 'Combo Master', desc: 'Reach a 5x combo', icon: '🔗', rarity: 'common', xp: 100 },
+  { id: 'combo_king', name: 'Combo King', desc: 'Reach a 10x combo', icon: '⛓️', rarity: 'epic', xp: 400 },
+  { id: 'boss_slayer', name: 'Boss Slayer', desc: 'Defeat your first boss', icon: '🐉', rarity: 'rare', xp: 500 },
+  { id: 'night_owl', name: 'Night Owl', desc: 'Clean files after midnight', icon: '🦉', rarity: 'common', xp: 75 },
+  { id: 'early_bird', name: 'Early Bird', desc: 'Clean files before 7 AM', icon: '🐔', rarity: 'common', xp: 75 },
+  { id: 'centurion', name: 'Centurion', desc: 'Reach level 10', icon: '🏛️', rarity: 'rare', xp: 250 },
+  { id: 'temp_destroyer', name: 'Temp Destroyer', desc: 'Delete 20 temp files', icon: '🌡️', rarity: 'common', xp: 100 },
+  { id: 'duplicate_hunter', name: 'Duplicate Hunter', desc: 'Delete 50 duplicates', icon: '🎯', rarity: 'rare', xp: 200 },
+  { id: 'big_game_hunter', name: 'Big Game Hunter', desc: 'Delete a file over 500 MB', icon: '🦣', rarity: 'epic', xp: 300 },
+  { id: 'folder_flattener', name: 'Folder Flattener', desc: 'Remove 50 empty folders', icon: '📁', rarity: 'rare', xp: 200 },
+  { id: 'extension_fixer', name: 'Extension Fixer', desc: 'Fix 10 bad extensions', icon: '🔧', rarity: 'common', xp: 100 },
+  { id: 'marathon', name: 'Marathon Runner', desc: 'Play for 10 minutes', icon: '🏃', rarity: 'common', xp: 100 },
+  { id: 'half_healthy', name: 'Recovery Mode', desc: 'Reach 75% disk health', icon: '💚', rarity: 'rare', xp: 200 },
+  { id: 'full_health', name: 'Pristine Disk', desc: 'Reach 100% disk health', icon: '💖', rarity: 'legendary', xp: 1000 },
+  { id: 'level_up_5', name: 'Getting Serious', desc: 'Reach level 5', icon: '⬆️', rarity: 'common', xp: 100 },
+];
+
+const counters = {
+  empty_removed: 0,
+  temp_deleted: 0,
+  duplicates_deleted: 0,
+  big_deleted: 0,
+  badext_fixed: 0,
+  old_found: 0,
+};
+
+// ========== QUESTS ==========
+const QUESTS = [
+  { id: 'daily_temp', type: 'daily', name: 'Temp Terminator', desc: 'Delete 5 temp files', target: 5, counter: 'temp_deleted', reward: 150 },
+  { id: 'daily_dup', type: 'daily', name: 'Mirror Breaker', desc: 'Find and delete 3 duplicate groups', target: 3, counter: 'duplicates_deleted', reward: 200 },
+  { id: 'daily_space', type: 'daily', name: 'Space Liberator', desc: 'Free 500 MB of space', target: 500 * 1024 * 1024, counter: 'sessionSpaceFreed', reward: 300 },
+  { id: 'weekly_purge', type: 'weekly', name: 'The Great Purge', desc: 'Delete 200 files total', target: 200, counter: 'filesSlain', reward: 1000 },
+  { id: 'boss_dup_cluster', type: 'boss', name: 'The 10GB Duplicate Cluster', desc: 'A massive nest of duplicates consuming 10 GB!', target: 15, counter: 'boss_dup', reward: 2000 },
+  { id: 'boss_empty_nest', type: 'boss', name: 'The Nest of 50 Empty Folders', desc: '50 empty folders lurk in your filesystem!', target: 20, counter: 'boss_empty', reward: 1500 },
+];
+
+// ========== LEADERBOARD NPCs ==========
+const NPC_SCORES = [
+  { name: 'ByteMaster99', score: 98420 },
+  { name: 'CleanQueen', score: 87300 },
+  { name: 'DustBuster_X', score: 65100 },
+  { name: 'NullPtr', score: 42800 },
+  { name: 'FragDaddy', score: 31500 },
+  { name: 'TempKilla', score: 21000 },
+  { name: 'rm_rf_star', score: 15400 },
+  { name: 'SweepBot3k', score: 8200 },
+];
+
+// ========== MOCK DATA GENERATORS ==========
+const DIRS = ['/home/user', '/var/tmp', '/opt', '/usr/local', '/home/user/Documents', '/home/user/Downloads',
+  '/home/user/Pictures', '/home/user/.cache', '/home/user/.local/share', '/tmp', '/var/cache',
+  '/home/user/Projects', '/home/user/Music', '/home/user/Videos', '/home/user/.config'];
+const EXTS = ['.jpg', '.png', '.mp4', '.pdf', '.zip', '.tar.gz', '.log', '.tmp', '.bak', '.old', '.doc', '.xlsx', '.iso', '.dmg', '.exe'];
+const NAMES = ['report', 'backup', 'photo', 'video', 'document', 'archive', 'screenshot', 'export', 'data',
+  'IMG_', 'DSC_', 'file', 'untitled', 'copy', 'test', 'temp', 'old_', 'draft', 'final', 'FINAL_final'];
+
+function randChoice(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+function genFilePath() {
+  const dir = randChoice(DIRS);
+  const name = randChoice(NAMES) + (Math.random() > 0.5 ? randInt(1, 999) : '') + randChoice(EXTS);
+  return dir + '/' + name;
+}
+
+function genFileSize(type) {
+  switch(type) {
+    case 'duplicates': return randInt(1024, 200 * 1024 * 1024);
+    case 'empty': return 0;
+    case 'temp': return randInt(100, 50 * 1024 * 1024);
+    case 'big': return randInt(100 * 1024 * 1024, 2 * 1024 * 1024 * 1024);
+    case 'badext': return randInt(1024, 10 * 1024 * 1024);
+    case 'old': return randInt(1024, 100 * 1024 * 1024);
+    default: return randInt(1024, 50 * 1024 * 1024);
+  }
+}
+
+function formatSize(bytes) {
+  if (bytes === 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(1024));
+  return (bytes / Math.pow(1024, i)).toFixed(1) + ' ' + units[i];
+}
+
+const MONSTER_TYPES = {
+  duplicates: { icon: '👯', name: 'Duplicate Fiend', xp: 50, verb: 'slain' },
+  empty: { icon: '📂', name: 'Hollow Folder', xp: 10, verb: 'banished' },
+  temp: { icon: '🌡️', name: 'Temp Wraith', xp: 20, verb: 'purged' },
+  big: { icon: '🦣', name: 'Bloated Behemoth', xp: 100, verb: 'felled' },
+  badext: { icon: '🎭', name: 'Masked Imposter', xp: 30, verb: 'unmasked' },
+  old: { icon: '💀', name: 'Ancient Relic', xp: 40, verb: 'laid to rest' },
+};
+
+function generateMonsters(type, count) {
+  const mt = MONSTER_TYPES[type];
+  const monsters = [];
+  for (let i = 0; i < count; i++) {
+    monsters.push({
+      id: Date.now() + '_' + i,
+      type,
+      path: type === 'empty' ? randChoice(DIRS) + '/' + randChoice(NAMES) + randInt(1,99) + '/' : genFilePath(),
+      size: genFileSize(type),
+      icon: mt.icon,
+      monsterName: mt.name,
+      xpBase: mt.xp,
+      verb: mt.verb,
+      age: type === 'old' ? randInt(5, 15) : randInt(0, 4),
+    });
+  }
+  return monsters;
+}
+
+// ========== UI UPDATE FUNCTIONS ==========
+function updateHeroCard() {
+  document.getElementById('hero-name').textContent = GameState.playerName;
+  document.getElementById('hero-title').textContent = getTitle(GameState.level);
+  document.getElementById('level-display').textContent = GameState.level;
+  document.getElementById('files-slain').textContent = GameState.filesSlain;
+  document.getElementById('space-freed').textContent = formatSize(GameState.totalSpaceFreed);
+
+  const xpPct = (GameState.xp / GameState.xpToNext) * 100;
+  document.getElementById('xp-bar').style.width = xpPct + '%';
+  document.getElementById('xp-text').textContent = GameState.xp + ' / ' + GameState.xpToNext + ' XP';
+
+  const hpPct = Math.min(100, Math.max(0, GameState.diskHealth));
+  document.getElementById('hp-bar').style.width = hpPct + '%';
+  document.getElementById('hp-text').textContent = 'Disk Health: ' + Math.round(hpPct) + '%';
+  const hpFill = document.getElementById('hp-bar');
+  if (hpPct < 30) hpFill.style.background = 'linear-gradient(to right, #880000, #ff2222)';
+  else if (hpPct < 60) hpFill.style.background = 'linear-gradient(to right, #886600, #ffaa22)';
+  else hpFill.style.background = 'linear-gradient(to right, #228822, #44ff44)';
+}
+
+function updateComboDisplay() {
+  const el = document.getElementById('combo-multiplier');
+  el.textContent = GameState.comboMultiplier + 'x';
+  el.classList.add('pulse');
+  setTimeout(() => el.classList.remove('pulse'), 200);
+
+  if (GameState.comboMultiplier >= 10) el.style.color = '#ff44ff';
+  else if (GameState.comboMultiplier >= 5) el.style.color = '#ff4444';
+  else if (GameState.comboMultiplier >= 3) el.style.color = '#ffaa44';
+  else if (GameState.comboMultiplier >= 2) el.style.color = '#ffcc44';
+  else el.style.color = '#ff8844';
+}
+
+function updateLeaderboard() {
+  const allScores = [...NPC_SCORES, { name: GameState.playerName, score: GameState.totalXp, isPlayer: true }];
+  allScores.sort((a, b) => b.score - a.score);
+  const top8 = allScores.slice(0, 8);
+  const table = document.getElementById('leaderboard-table');
+  table.innerHTML = top8.map((e, i) =>
+    `<tr class="${e.isPlayer ? 'player-row' : ''}">
+      <td class="rank-col">${i + 1}.</td>
+      <td>${e.name}</td>
+      <td class="score-col">${e.score.toLocaleString()}</td>
+    </tr>`
+  ).join('');
+}
+
+function updateQuests() {
+  const container = document.getElementById('quest-list');
+  container.innerHTML = '';
+  for (const q of QUESTS) {
+    let current = 0;
+    if (q.counter === 'sessionSpaceFreed') current = GameState.sessionSpaceFreed;
+    else if (q.counter === 'filesSlain') current = GameState.filesSlain;
+    else if (q.counter.startsWith('boss_')) current = GameState.questProgress[q.id] || 0;
+    else current = counters[q.counter] || 0;
+
+    const pct = Math.min(100, (current / q.target) * 100);
+    const complete = pct >= 100;
+    const div = document.createElement('div');
+    div.className = 'quest-item' + (complete ? ' quest-complete' : '');
+    div.innerHTML = `
+      <div class="quest-type ${q.type}">${q.type.toUpperCase()} ${q.type === 'boss' ? '💀' : q.type === 'weekly' ? '📅' : '☀️'}</div>
+      <div class="quest-name">${q.name}</div>
+      <div class="quest-progress"><div class="quest-progress-fill" style="width:${pct}%"></div></div>
+      <div class="quest-reward">${q.desc} | Reward: ${q.reward} XP ${complete ? '✅' : ''}</div>
+    `;
+    if (q.type === 'boss' && !complete) {
+      div.style.cursor = 'pointer';
+      div.onclick = () => startBossBattle(q);
+    }
+    container.appendChild(div);
+  }
+}
+
+function updateAchievements() {
+  const grid = document.getElementById('achievement-grid');
+  grid.innerHTML = '';
+  let unlocked = 0;
+  for (const a of ACHIEVEMENTS) {
+    const isUnlocked = !!GameState.achievements[a.id];
+    if (isUnlocked) unlocked++;
+    const div = document.createElement('div');
+    div.className = `achievement-badge ${isUnlocked ? 'unlocked' : 'locked'} ${a.rarity}`;
+    div.innerHTML = `
+      <span>${a.icon}</span>
+      <div class="ach-name">${isUnlocked ? a.name : '???'}</div>
+      <div class="achievement-tooltip">
+        <div class="tt-name">${isUnlocked ? a.name : 'Locked'}</div>
+        <div class="tt-desc">${isUnlocked ? a.desc : '???'}</div>
+      </div>
+    `;
+    grid.appendChild(div);
+  }
+  document.getElementById('ach-count').textContent = unlocked + '/' + ACHIEVEMENTS.length;
+}
+
+function addLog(text, cls='') {
+  const log = document.getElementById('activity-log');
+  const time = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = `<span class="log-time">[${time}]</span> <span class="${cls}">${text}</span>`;
+  log.insertBefore(entry, log.firstChild);
+  if (log.children.length > 100) log.removeChild(log.lastChild);
+}
+
+function showFloatingXP(amount, x, y) {
+  const el = document.createElement('div');
+  el.className = 'floating-xp';
+  el.textContent = '+' + amount + ' XP';
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1200);
+}
+
+// ========== CORE GAME MECHANICS ==========
+function addXP(amount, sourceX, sourceY) {
+  const multiplied = Math.floor(amount * GameState.comboMultiplier);
+  GameState.xp += multiplied;
+  GameState.totalXp += multiplied;
+
+  if (sourceX && sourceY) showFloatingXP(multiplied, sourceX, sourceY);
+  AudioEngine.xp();
+
+  while (GameState.xp >= GameState.xpToNext) {
+    GameState.xp -= GameState.xpToNext;
+    GameState.level++;
+    GameState.xpToNext = Math.floor(100 * Math.pow(1.15, GameState.level - 1));
+    levelUp();
+  }
+
+  updateHeroCard();
+  updateLeaderboard();
+  checkAchievements();
+}
+
+function levelUp() {
+  AudioEngine.levelUp();
+  CharacterSprite.celebrate();
+  addLog(`LEVEL UP! You are now level ${GameState.level} - "${getTitle(GameState.level)}"`, 'log-level');
+
+  const overlay = document.getElementById('level-up-overlay');
+  document.getElementById('lvl-up-number').textContent = GameState.level;
+  document.getElementById('lvl-up-title').textContent = getTitle(GameState.level);
+  overlay.style.display = 'flex';
+
+  ParticleSystem.spawn(window.innerWidth / 2, window.innerHeight / 2, 80,
+    ['#ffd700', '#44ffff', '#ff44ff', '#44ff44', '#ffffff'], 5, 80);
+
+  setTimeout(() => { overlay.style.display = 'none'; }, 2000);
+
+  checkAchievements();
+}
+
+function incrementCombo() {
+  GameState.combo++;
+  clearTimeout(GameState.comboTimeout);
+  clearInterval(GameState.comboTimerInterval);
+
+  if (GameState.combo >= 20) GameState.comboMultiplier = 10;
+  else if (GameState.combo >= 12) GameState.comboMultiplier = 5;
+  else if (GameState.combo >= 7) GameState.comboMultiplier = 3;
+  else if (GameState.combo >= 3) GameState.comboMultiplier = 2;
+  else GameState.comboMultiplier = 1;
+
+  if (GameState.comboMultiplier > 1) AudioEngine.combo();
+  updateComboDisplay();
+
+  const comboDuration = 3000;
+  GameState.comboTimeLeft = comboDuration;
+  const timerFill = document.getElementById('combo-timer-fill');
+  timerFill.style.width = '100%';
+
+  GameState.comboTimerInterval = setInterval(() => {
+    GameState.comboTimeLeft -= 50;
+    const pct = Math.max(0, (GameState.comboTimeLeft / comboDuration) * 100);
+    timerFill.style.width = pct + '%';
+  }, 50);
+
+  GameState.comboTimeout = setTimeout(() => {
+    GameState.combo = 0;
+    GameState.comboMultiplier = 1;
+    clearInterval(GameState.comboTimerInterval);
+    timerFill.style.width = '0%';
+    updateComboDisplay();
+  }, comboDuration);
+
+  checkAchievements();
+}
+
+function unlockAchievement(id) {
+  if (GameState.achievements[id]) return;
+  const ach = ACHIEVEMENTS.find(a => a.id === id);
+  if (!ach) return;
+
+  GameState.achievements[id] = true;
+  AudioEngine.achievement();
+
+  const popup = document.getElementById('achievement-popup');
+  document.getElementById('popup-ach-icon').textContent = ach.icon;
+  document.getElementById('popup-ach-name').textContent = ach.name;
+  document.getElementById('popup-ach-desc').textContent = ach.desc;
+  document.getElementById('popup-ach-xp').textContent = '+' + ach.xp + ' XP';
+  popup.style.display = 'block';
+
+  ParticleSystem.spawn(window.innerWidth / 2, window.innerHeight / 2, 50,
+    ['#ffd700', '#ffaa00', '#ff8800'], 4, 60);
+
+  addLog(`Achievement Unlocked: ${ach.name} - ${ach.desc} (+${ach.xp} XP)`, 'log-achievement');
+
+  setTimeout(() => { popup.style.display = 'none'; }, 2500);
+
+  // Add achievement XP (without combo)
+  GameState.xp += ach.xp;
+  GameState.totalXp += ach.xp;
+  while (GameState.xp >= GameState.xpToNext) {
+    GameState.xp -= GameState.xpToNext;
+    GameState.level++;
+    GameState.xpToNext = Math.floor(100 * Math.pow(1.15, GameState.level - 1));
+    levelUp();
+  }
+
+  updateAchievements();
+  updateHeroCard();
+  updateLeaderboard();
+}
+
+function checkAchievements() {
+  if (GameState.filesSlain >= 1) unlockAchievement('first_blood');
+  if (counters.duplicates_deleted >= 1) unlockAchievement('deja_vu');
+  if (counters.empty_removed >= 10) unlockAchievement('empty_nester');
+  if (GameState.totalSpaceFreed >= 1024 * 1024 * 1024) unlockAchievement('size_matters');
+  if (counters.old_found >= 1) unlockAchievement('archaeologist');
+  if (GameState.scanTypesUsed.size >= 6) unlockAchievement('completionist');
+  if (GameState.filesSlain >= 100) unlockAchievement('the_purge');
+  if (GameState.totalSpaceFreed >= 1024 * 1024 * 1024) unlockAchievement('gigabyte_club');
+  if (GameState.totalSpaceFreed >= 1024 * 1024 * 1024 * 1024) unlockAchievement('terabyte_club');
+  if (GameState.comboMultiplier >= 5) unlockAchievement('combo_master');
+  if (GameState.comboMultiplier >= 10) unlockAchievement('combo_king');
+  if (counters.temp_deleted >= 20) unlockAchievement('temp_destroyer');
+  if (counters.duplicates_deleted >= 50) unlockAchievement('duplicate_hunter');
+  if (counters.empty_removed >= 50) unlockAchievement('folder_flattener');
+  if (counters.badext_fixed >= 10) unlockAchievement('extension_fixer');
+  if (GameState.level >= 5) unlockAchievement('level_up_5');
+  if (GameState.level >= 10) unlockAchievement('centurion');
+  if (GameState.diskHealth >= 75) unlockAchievement('half_healthy');
+  if (GameState.diskHealth >= 100) unlockAchievement('full_health');
+
+  const hour = new Date().getHours();
+  if (hour >= 0 && hour < 5 && GameState.filesSlain > 0) unlockAchievement('night_owl');
+  if (hour >= 5 && hour < 7 && GameState.filesSlain > 0) unlockAchievement('early_bird');
+
+  const elapsed = (Date.now() - GameState.sessionStartTime) / 1000;
+  if (elapsed >= 600) unlockAchievement('marathon');
+
+  // Speed runner check
+  if (GameState.sessionFileTimes.length >= 50) {
+    const recent50 = GameState.sessionFileTimes.slice(-50);
+    const timeDiff = recent50[recent50.length - 1] - recent50[0];
+    if (timeDiff < 60000) unlockAchievement('speed_runner');
+  }
+}
+
+// ========== SCANNING ==========
+let currentMonsters = [];
+let isScanning = false;
+
+function startScan(type) {
+  if (isScanning) return;
+  isScanning = true;
+  GameState.scanTypesUsed.add(type);
+  CharacterSprite.scan();
+
+  const progressArea = document.getElementById('scan-progress-area');
+  const progressFill = document.getElementById('scan-progress-fill');
+  const scanStatus = document.getElementById('scan-status');
+  const monsterList = document.getElementById('monster-list');
+
+  progressArea.style.display = 'block';
+  progressFill.style.width = '0%';
+  monsterList.innerHTML = '';
+
+  // Highlight active button
+  document.querySelectorAll('.scan-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+
+  const mt = MONSTER_TYPES[type];
+  const totalFiles = randInt(200, 5000);
+  let scanned = 0;
+
+  const scanPaths = [
+    'Scanning /home/user/Documents...',
+    'Analyzing /var/cache/apt...',
+    'Checking /home/user/Downloads...',
+    'Inspecting /tmp/...',
+    'Searching /home/user/.cache...',
+    'Probing /usr/local/share...',
+    'Exploring /home/user/Pictures...',
+  ];
+
+  const scanInterval = setInterval(() => {
+    scanned += randInt(50, 200);
+    if (scanned > totalFiles) scanned = totalFiles;
+    const pct = (scanned / totalFiles) * 100;
+    progressFill.style.width = pct + '%';
+    scanStatus.textContent = randChoice(scanPaths) + ` (${scanned}/${totalFiles} files)`;
+    AudioEngine.scan();
+
+    if (scanned >= totalFiles) {
+      clearInterval(scanInterval);
+      progressArea.style.display = 'none';
+      isScanning = false;
+
+      const count = randInt(5, 18);
+      currentMonsters = generateMonsters(type, count);
+      renderMonsters();
+      addLog(`Scan complete! Found ${count} ${mt.name}s lurking in your filesystem.`, 'log-action');
+
+      // Maybe trigger boss
+      if (count >= 12 && Math.random() > 0.5) {
+        const bossQuest = QUESTS.find(q => q.type === 'boss' && q.counter.includes(type === 'duplicates' ? 'dup' : type === 'empty' ? 'empty' : 'none'));
+        if (bossQuest) startBossBattle(bossQuest);
+      }
+    }
+  }, 120);
+}
+
+function renderMonsters() {
+  const container = document.getElementById('monster-list');
+  container.innerHTML = '';
+  for (const m of currentMonsters) {
+    const div = document.createElement('div');
+    div.className = 'monster-card';
+    div.id = 'monster-' + m.id;
+    div.innerHTML = `
+      <div class="monster-icon">${m.icon}</div>
+      <div class="monster-info">
+        <div class="monster-name">${m.monsterName}: ${m.path.split('/').pop()}</div>
+        <div class="monster-path">${m.path}</div>
+        <div><span class="monster-size">${formatSize(m.size)}</span> | <span class="monster-xp">+${m.xpBase} XP</span></div>
+      </div>
+      <button class="attack-btn" onclick="attackMonster('${m.id}', event)">Slay</button>
+    `;
+    container.appendChild(div);
+  }
+}
+
+function attackMonster(id, event) {
+  const idx = currentMonsters.findIndex(m => m.id === id);
+  if (idx === -1) return;
+  const m = currentMonsters[idx];
+
+  AudioEngine.hit();
+  incrementCombo();
+
+  GameState.filesSlain++;
+  GameState.totalSpaceFreed += m.size;
+  GameState.sessionSpaceFreed += m.size;
+  GameState.diskHealth = Math.min(100, GameState.diskHealth + m.size / (1024 * 1024 * 100));
+  GameState.sessionFileTimes.push(Date.now());
+
+  // Update counter
+  if (m.type === 'empty') counters.empty_removed++;
+  else if (m.type === 'temp') counters.temp_deleted++;
+  else if (m.type === 'duplicates') counters.duplicates_deleted++;
+  else if (m.type === 'big') counters.big_deleted++;
+  else if (m.type === 'badext') counters.badext_fixed++;
+  else if (m.type === 'old') counters.old_found++;
+
+  // Check big game hunter
+  if (m.size > 500 * 1024 * 1024) {
+    setTimeout(() => unlockAchievement('big_game_hunter'), 500);
+  }
+
+  // Boss progress
+  if (GameState.activeBoss) {
+    if ((GameState.activeBoss.counter === 'boss_dup' && m.type === 'duplicates') ||
+        (GameState.activeBoss.counter === 'boss_empty' && m.type === 'empty')) {
+      GameState.bossHP = Math.max(0, GameState.bossHP - 1);
+      GameState.questProgress[GameState.activeBoss.id] = (GameState.questProgress[GameState.activeBoss.id] || 0) + 1;
+      updateBossBar();
+      if (GameState.bossHP <= 0) bossDefeated();
+    }
+  }
+
+  const rect = event.target.getBoundingClientRect();
+  addXP(m.xpBase, rect.left, rect.top);
+
+  ParticleSystem.spawn(rect.left + rect.width / 2, rect.top, 15,
+    ['#ff4444', '#ff8844', '#ffcc44', '#ffffff'], 3, 40);
+
+  const xpStr = GameState.comboMultiplier > 1
+    ? `+${Math.floor(m.xpBase * GameState.comboMultiplier)} XP <span class="log-combo">(${GameState.comboMultiplier}x combo!)</span>`
+    : `+${m.xpBase} XP`;
+  addLog(`${m.monsterName} ${m.verb}! ${m.path.split('/').pop()} (${formatSize(m.size)}) <span class="log-xp">${xpStr}</span>`, 'log-action');
+
+  // Animate removal
+  const el = document.getElementById('monster-' + id);
+  if (el) {
+    el.classList.add('defeated');
+    setTimeout(() => el.remove(), 400);
+  }
+  currentMonsters.splice(idx, 1);
+
+  CharacterSprite.celebrate();
+  updateHeroCard();
+  updateQuests();
+  checkAchievements();
+}
+
+function attackAll() {
+  if (currentMonsters.length === 0) return;
+  let delay = 0;
+  const toAttack = [...currentMonsters];
+  for (const m of toAttack) {
+    setTimeout(() => {
+      const el = document.getElementById('monster-' + m.id);
+      if (el) {
+        const btn = el.querySelector('.attack-btn');
+        if (btn) attackMonster(m.id, { target: btn, getBoundingClientRect: () => btn.getBoundingClientRect ? btn.getBoundingClientRect() : ({left:400,top:300,width:60,height:20}) });
+      }
+    }, delay);
+    delay += 120;
+  }
+}
+
+// ========== BOSS BATTLES ==========
+function startBossBattle(quest) {
+  GameState.activeBoss = quest;
+  GameState.bossHP = quest.target;
+  GameState.bossMaxHP = quest.target;
+  GameState.questProgress[quest.id] = GameState.questProgress[quest.id] || 0;
+
+  const bar = document.getElementById('boss-bar');
+  bar.style.display = 'block';
+  document.getElementById('boss-name').textContent = '💀 ' + quest.name + ' 💀';
+  updateBossBar();
+
+  AudioEngine.boss();
+  addLog(`BOSS BATTLE: ${quest.name} has appeared! ${quest.desc}`, 'log-combo');
+
+  ParticleSystem.spawn(window.innerWidth / 2, 150, 40, ['#ff0000', '#ff4400', '#ff8800'], 4, 60);
+
+  // Generate boss monsters
+  const type = quest.counter.includes('dup') ? 'duplicates' : 'empty';
+  currentMonsters = generateMonsters(type, quest.target);
+  renderMonsters();
+}
+
+function updateBossBar() {
+  const pct = (GameState.bossHP / GameState.bossMaxHP) * 100;
+  document.getElementById('boss-hp-fill').style.width = pct + '%';
+  document.getElementById('boss-hp-label').textContent = GameState.bossHP + ' / ' + GameState.bossMaxHP;
+}
+
+function bossDefeated() {
+  const quest = GameState.activeBoss;
+  AudioEngine.levelUp();
+  addLog(`BOSS DEFEATED: ${quest.name}! Reward: +${quest.reward} XP`, 'log-achievement');
+  addXP(quest.reward, window.innerWidth / 2, window.innerHeight / 2);
+
+  ParticleSystem.spawn(window.innerWidth / 2, window.innerHeight / 2, 100,
+    ['#ffd700', '#ff8800', '#ff4400', '#44ffff', '#ff44ff'], 6, 100);
+
+  CharacterSprite.celebrate();
+  unlockAchievement('boss_slayer');
+
+  document.getElementById('boss-bar').style.display = 'none';
+  GameState.activeBoss = null;
+  updateQuests();
+}
+
+// ========== SESSION TIMER ==========
+setInterval(() => {
+  const elapsed = Math.floor((Date.now() - GameState.sessionStartTime) / 1000);
+  const m = Math.floor(elapsed / 60).toString().padStart(2, '0');
+  const s = (elapsed % 60).toString().padStart(2, '0');
+  document.getElementById('session-time').textContent = m + ':' + s;
+  checkAchievements();
+}, 1000);
+
+// ========== INIT ==========
+function init() {
+  updateHeroCard();
+  updateComboDisplay();
+  updateLeaderboard();
+  updateQuests();
+  updateAchievements();
+  addLog('Welcome, brave DiskSlayer! Your quest to liberate disk space begins now.', 'log-level');
+  addLog('Use the Combat Scanner to find monsters lurking in your filesystem.', 'log-action');
+  addLog('Tip: Rapid deletions build combos for bonus XP!', 'log-xp');
+}
+
+init();
+</script>
+</body>
+</html>
